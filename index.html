@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Son Tahliye | İstanbul Survival Online</title>
+<style>
+html,body{margin:0;min-height:100%;background:#101418;color:#fff;font:16px system-ui,sans-serif}
+#status{min-height:100vh;display:grid;place-content:center;text-align:center;padding:24px;box-sizing:border-box}
+small{opacity:.7;margin-top:10px}
+</style>
+</head>
+<body>
+<div id="status">Son Tahliye yükleniyor…<small>Oyun dosyası hazırlanıyor.</small></div>
+<script>
+(async()=>{
+ const status=document.getElementById('status');
+ try{
+  const files=Array.from({length:17},(_,i)=>'game-part-'+String(i).padStart(2,'0')+'.txt');
+  const parts=await Promise.all(files.map(async file=>{
+   const response=await fetch('./'+file,{cache:'no-store'});
+   if(!response.ok)throw new Error(file+' yüklenemedi: HTTP '+response.status);
+   return (await response.text()).trim();
+  }));
+  const encoded=parts.join('');
+  if(encoded.length!==80760)throw new Error('Oyun dosyası eksik veya bozuk ('+encoded.length+'/80760).');
+  const binary=atob(encoded);
+  const bytes=new Uint8Array(binary.length);
+  for(let i=0;i<binary.length;i++)bytes[i]=binary.charCodeAt(i);
+  if(typeof DecompressionStream==='undefined')throw new Error('Tarayıcı gzip desteği sunmuyor. Chrome güncelle.');
+  const stream=new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip'));
+  const html=await new Response(stream).text();
+  document.open();document.write(html);document.close();
+ }catch(error){
+  console.error(error);
+  status.textContent='Oyun yüklenemedi: '+error.message;
+ }
+})();
+</script>
+</body>
+</html>
