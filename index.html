@@ -106,6 +106,8 @@ button:hover{filter:brightness(1.08)}
     errorBox.textContent = message;
     errorBox.style.display = 'block';
   };
+  // Oyun motorundaki hatalar da aynı görünür hata alanına aktarılır.
+  window.__sonTahliyeShowError = showError;
   const threeSources = [
     'https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js',
     'https://cdn.jsdelivr.net/npm/three@0.128.0/build/three.min.js',
@@ -177,9 +179,18 @@ button:hover{filter:brightness(1.08)}
 
   window.addEventListener('error', (event) => {
     if (window.__sonTahliyeCodeStarted && event && event.message) {
-      showError('Oyun kodunda hata: ' + event.message);
+      const file = event.filename ? ' | Dosya: ' + event.filename.split('/').pop() : '';
+      const line = event.lineno ? ' | Satır: ' + event.lineno : '';
+      const column = event.colno ? ' | Sütun: ' + event.colno : '';
+      showError('Oyun kodunda hata: ' + event.message + file + line + column);
     }
   }, true);
+
+  window.addEventListener('unhandledrejection', (event) => {
+    const reason = event && event.reason;
+    showError('Oyun işlemi tamamlanamadı: ' +
+      (reason && reason.message ? reason.message : String(reason || 'Bilinmeyen hata')));
+  });
 
   loadThree(0);
 })();
@@ -2711,7 +2722,28 @@ function draw(){
   R.render(S,C);
 }
 let last=0;
-function loop(t){requestAnimationFrame(loop);try{const dt=Math.max(0,Math.min((t-last)/1000,.05));last=t;if(st=='play'){update(dt);mpTick(t);for(const ap of ambPts){ap.position.set(P.x,0,P.z);ap.rotation.y+=dt*.03}}if(st=='play')drawRadar();draw()}catch(err){if(st=='play')pause();msg('Geçici kare hatası önlendi')}}
+function loop(t){
+  requestAnimationFrame(loop);
+  try {
+    const dt=Math.max(0,Math.min((t-last)/1000,.05));
+    last=t;
+    if(st=='play'){
+      update(dt);
+      mpTick(t);
+      for(const ap of ambPts){ap.position.set(P.x,0,P.z);ap.rotation.y+=dt*.03}
+    }
+    if(st=='play')drawRadar();
+    draw();
+  } catch(err) {
+    console.error('Son Tahliye oyun döngüsü hatası:',err);
+    if(st=='play')pause();
+    const detail=err&&err.message?err.message:String(err||'Bilinmeyen hata');
+    const stack=err&&err.stack?String(err.stack).split('\n').slice(0,3).join(' | '):'';
+    const report='Oyun motoru hatası: '+detail+(stack?' | '+stack:'');
+    if(window.__sonTahliyeShowError) window.__sonTahliyeShowError(report);
+    else msg(report);
+  }
+}
 reset();requestAnimationFrame(loop);
 
 </script>
