@@ -1394,7 +1394,43 @@ function getMosqueFloorY(x,z,currentY=0,moveZ=0){
 }
 
 
-function col(p,r){for(const b of convoyCols){const cx=Math.max(b.x-b.w/2,Math.min(p.x,b.x+b.w/2)),cz=Math.max(b.z-b.d/2,Math.min(p.z,b.z+b.d/2)),dx=p.x-cx,dz=p.z-cz,q=dx*dx+dz*dz;if(q<r*r){const l=Math.sqrt(q)||.001;p.x=cx+dx/l*r;p.z=cz+dz/l*r}}for(const b of B){if(Math.abs(p.x-b.x)>b.w/2+r||Math.abs(p.z-b.z)>b.d/2+r)continue;const cx=Math.max(b.x-b.w/2,Math.min(p.x,b.x+b.w/2)),cz=Math.max(b.z-b.d/2,Math.min(p.z,b.z+b.d/2)),dx=p.x-cx,dz=p.z-cz,q=dx*dx+dz*dz;if(q<r*r){const l=Math.sqrt(q)||.001;p.x=cx+dx/l*r;p.z=cz+dz/l*r}}p.x=Math.max(-520,Math.min(520,p.x));p.z=Math.max(-520,Math.min(520,p.z))}
+function pushOutOfBlock(p,b,r){
+  const halfW=Math.max(0,b.w*.5),halfD=Math.max(0,b.d*.5);
+  const minX=b.x-halfW,maxX=b.x+halfW,minZ=b.z-halfD,maxZ=b.z+halfD;
+  const cx=Math.max(minX,Math.min(p.x,maxX));
+  const cz=Math.max(minZ,Math.min(p.z,maxZ));
+  const dx=p.x-cx,dz=p.z-cz,q=dx*dx+dz*dz;
+  const minDist=r+.015;
+  if(q>=minDist*minDist)return;
+  if(q>1e-8){
+    const len=Math.sqrt(q);
+    p.x=cx+dx/len*minDist;
+    p.z=cz+dz/len*minDist;
+    return;
+  }
+  // Karakter kutunun icindeyse en yakin kenardan disari cikar.
+  const faces=[
+    {distance:p.x-minX,axis:'x',value:minX-minDist},
+    {distance:maxX-p.x,axis:'x',value:maxX+minDist},
+    {distance:p.z-minZ,axis:'z',value:minZ-minDist},
+    {distance:maxZ-p.z,axis:'z',value:maxZ+minDist}
+  ];
+  faces.sort((a,b)=>a.distance-b.distance);
+  const face=faces[0];
+  if(face.axis==='x')p.x=face.value;else p.z=face.value;
+}
+function col(p,r){
+  // Birden fazla bitisik duvarda da karakteri tamamen disariya tasimak icin iki tur.
+  for(let pass=0;pass<2;pass++){
+    for(const b of convoyCols)pushOutOfBlock(p,b,r);
+    for(const b of B){
+      if(Math.abs(p.x-b.x)>b.w/2+r||Math.abs(p.z-b.z)>b.d/2+r)continue;
+      pushOutOfBlock(p,b,r);
+    }
+  }
+  p.x=Math.max(-520,Math.min(520,p.x));
+  p.z=Math.max(-520,Math.min(520,p.z));
+}
 
 function spawn(){
  let x,z,i=0;
